@@ -72,8 +72,6 @@
 .tj-hourbar { width: 100%; display: flex; align-items: center; gap: 10px; }
 .tj-hour-head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 6px 6px; }
 .tj-hour-range { font-family: 'Crimson Pro', serif; font-size: 15px; color: #f5f0e8; margin-top: 2px; }
-.tj-han { font-size: 26px; color: #f5f0e8; text-shadow: 0 0 6px rgba(255,255,255,0.35); }
-.tj-cap { font-family: 'Cinzel', serif; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.35); }
 
 /* ── the 4 columns: Year / Month / Day / Hour ── */
 .tj-grid { width: 100%; display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); column-gap: 6px; row-gap: 0; align-items: start; }
@@ -584,7 +582,7 @@ function tjGloss(text) {
 }
 function tjGlossEl(text) {      // Chinese with Han Viet and English underneath
   const wrap = document.createElement('div'); wrap.className = 'han-gloss';
-  const h = document.createElement('div'); h.className = 'han tj-han'; h.textContent = text; wrap.appendChild(h);
+  const h = document.createElement('div'); h.className = 'han sp-han'; h.textContent = text; wrap.appendChild(h);
   const g = tjGloss(text);
   if (g.hv) { const d = document.createElement('div'); d.className = 'han-gloss-hv'; d.textContent = g.hv; wrap.appendChild(d); }
   if (g.en) { const d = document.createElement('div'); d.className = 'han-gloss-en'; d.textContent = g.en; wrap.appendChild(d); }
@@ -663,13 +661,14 @@ function tjRender() {
   const ck = document.getElementById('tj-clock'); if (!ck.firstChild) ck.appendChild(SPGo.clock());
 }
 function tjEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
-const TJ_ORDER = [3, 2, 1, 0];     // columns left to right: Hour, Day, Month, Year (labels are stored Year, Month, Day, Hour)
+const TJ_IDX = { year: 0, month: 1, day: 2, hour: 3 };           // labels are stored Year, Month, Day, Hour
+const TJ_ORDER = SPGo.pillarKeys(true).map(function (k) { return TJ_IDX[k]; });   // column order comes from the shared rule (Hour, Day, Month, Year)
 function tjRow(grid, leftNode, cells) { grid.appendChild(leftNode || tjEl('div', 'tj-cell')); cells.forEach(function (n) { grid.appendChild(n); }); }
 function tjTidy(grid) { Array.prototype.slice.call(grid.querySelectorAll('.tj-cell')).forEach(function (n) { if (!n.childNodes.length) n.style.padding = '0'; }); }
 function tjRenderLabels() {       // the basic date display: caption + Chinese label (not part of the answer)
-  const c = tjCur, grid = document.getElementById('tj-labels'), caps = ['Year', 'Month', 'Day', 'Hour'];
+  const c = tjCur, grid = document.getElementById('tj-labels'), caps = ['year', 'month', 'day', 'hour'].map(SPGo.pillarCaption);
   grid.innerHTML = '';
-  tjRow(grid, null, TJ_ORDER.map(function (i) { const n = tjEl('div', 'tj-cell tj-cell--cap'); n.appendChild(tjEl('div', 'tj-cap', caps[i])); return n; }));
+  tjRow(grid, null, TJ_ORDER.map(function (i) { const n = tjEl('div', 'tj-cell tj-cell--cap'); n.appendChild(tjEl('div', 'sp-cap', caps[i])); return n; }));
   tjRow(grid, null, TJ_ORDER.map(function (i) { const n = tjEl('div', 'tj-cell'); n.appendChild(tjGlossEl(c.labels[i])); return n; }));
   tjTidy(grid);
 }
