@@ -3,6 +3,6 @@
 # Format:   name | text      One line each. # = note. Keep the  |  . Logo = a DIRECT image link.
 # If a line is wrong or missing the page uses the built-in text, nothing breaks.
 # (The logo below is the same picture as Jikan's, a placeholder: replace it with the Tenjiku logo link when you have one.)
-name | DSS Tenjiku
-logo | https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png
-sub | Yijing
+name | DSS 天竺 Tenjiku
+logo | https://i.postimg.cc/g0MQdmBz/Yijing-I-tenjiku.png
+sub | Yijing (i) Tenjiku
