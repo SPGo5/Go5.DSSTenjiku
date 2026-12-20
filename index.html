@@ -21,9 +21,9 @@
   - The 4 Chinese labels come from the backend: action=stars (Year / Month / Day labels of the date, same as Kosame and Jikan). The Hour label is worked out
     here from the Day label and the hour (甲/己 day: 子 hour = 甲子, 乙/庚 day = 丙子, 丙/辛 = 戊子, 丁/壬 = 庚子, 戊/癸 = 壬子, then in order).
   - Then action=tenjiku&labels=Y,M,D,H&email=... (file Tenjiku.gs) looks each label up in column A of the hexagram sheet and returns the hexagram.
-  - Left toggle ✂️: whole hexagram (䷁) or split (top trigram above, bottom trigram below, with their names).
+  - Left toggle ✂️ (crossed out while the hexagrams are split): whole hexagram (䷁) or split (top trigram above, bottom trigram below, with their names). Columns run Hour, Day, Month, Year (left to right).
   - Hexagram links: tenjiku-links.txt  (number | link). A hexagram with a link glows and opens it in a new tab; without a link it is plain.
-  - Trigram emojis: trigram-emoji.txt.   Splash pictures: splashes.txt.   Header: app-header.txt.
+  - The trigram emojis come from column O of the sheet (tab Short).   Splash pictures: splashes.txt.   Header: app-header.txt.
   - Tier 1 only (the backend checks too). Opened from Kosame:  ../Go5.DSSTenjiku/index.html?from=kosame&y=YYYY&m=M&d=D ; the back button returns to Kosame.
   - Google sign-in redirect address = this page's address → add  https://spgo5.github.io/Go5.DSSTenjiku/index.html  in Google Cloud Console.
   - Visit counter uses Stats sheet key "visits_tenjiku" (add the row to enable).
@@ -79,7 +79,9 @@
 .tj-grid { width: 100%; display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); column-gap: 6px; row-gap: 0; align-items: start; }
 .tj-cell { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 4px; }   /* information: no box */
 .tj-cell--cap { padding-bottom: 0; }
-.tj-cell--names { padding-top: 10px; gap: 4px; }
+.tj-cell--names { padding-top: 2px; padding-bottom: 2px; gap: 0; }
+.tj-cell--first { padding-top: 12px; }
+.tj-cell--btn { padding-top: 10px; }
 .tj-cell--toggle { align-items: center; justify-content: center; height: 92px; padding: 6px 0 4px; }
 .tj-hex { width: 100%; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f5f0e8; text-decoration: none; background: none; border: none; padding: 0; font-family: inherit; }
 .tj-glyph { font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Symbols', 'DejaVu Sans', sans-serif; font-size: 64px; line-height: 1; color: #f5f0e8; text-shadow: 0 0 8px rgba(255,255,255,0.3); }
@@ -98,6 +100,12 @@
 .tj-quick button { width: 100%; padding: 11px 2px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.06em; }
 .tj-quick-date { font-family: 'Crimson Pro', serif; font-size: 12px; color: rgba(255,255,255,0.4); }
 .tj-more { width: 100%; max-width: 420px; }
+.tj-clock-slot { width: 100%; display: flex; justify-content: center; }
+.tj-clock-slot .sp-clock { margin-top: calc(var(--space-block) - var(--space-in-block)); }   /* standard section spacing, as in Jikan */
+.tj-sc { display: inline-block; transform: rotate(-90deg); line-height: 1; }
+.tj-toggle { position: relative; }
+.tj-toggle.is-cut::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; background: #ff3b3b; border-radius: 2px; transform: rotate(-35deg); box-shadow: 0 0 4px rgba(0,0,0,0.6); pointer-events: none; }
+.tj-hourbtn { width: 100%; padding: 9px 2px; font-family: 'Cinzel', serif; font-size: 11px; letter-spacing: 0.04em; line-height: 1.2; }
 .tj-another { display: block; margin: 0 auto; width: 80%; max-width: 330px; padding: 14px 8px; font-family: "IM Fell English", serif; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; }   /* same as Jikan's "another hour" button */
 </style>
 </head>
@@ -193,31 +201,21 @@
         <div class="tj-datebox"><div class="tj-res-date" id="tj-date"></div><div class="tj-res-lunar" id="tj-lunar"></div></div>
         <button class="sp-btn tj-arrow" id="tj-dnext" type="button" aria-label="Next day" onclick="tjStepDay(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
       </div>
+      <button class="sp-btn tj-another" type="button" onclick="tjOpenDatePop()">Choose another date</button>
       <div class="tj-hourbar">
         <button class="sp-btn tj-arrow" id="tj-hprev" type="button" aria-label="Previous hour" onclick="tjStepHour(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
         <div class="tj-hour-head" id="tj-hour-head"></div>
         <button class="sp-btn tj-arrow" id="tj-hnext" type="button" aria-label="Next hour" onclick="tjStepHour(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
       </div>
+      <div id="tj-clock" class="tj-clock-slot"></div>
     </div>
+    <div class="section-divider"></div>
+    <div class="sp-block"><div class="tj-grid" id="tj-labels"></div></div>
     <div class="section-divider"></div>
     <div class="sp-block">
       <div class="tj-grid" id="tj-grid"></div>
       <div class="warning-text" id="tj-warn" style="margin-top:10px"></div>
-      <p class="sp-hint" style="margin-top:12px">✂️ switches between the whole hexagram and its two trigrams.</p>
     </div>
-    <div class="sp-block"><button class="sp-btn tj-another" type="button" onclick="tjPickHour()">Choose another hour</button></div>
-    <div class="section-divider"></div>
-    <div class="tj-more">
-      <div class="sp-section-title">To view another date</div>
-      <svg class="sp-chevrons" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>
-    </div>
-    <div class="tj-quick-row">
-      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(-1)">T-1</button><div class="tj-quick-date" id="tj-qd-m1"></div></div>
-      <div class="tj-quick"><button class="sp-btn is-current" type="button" onclick="tjQuick(0)">Today</button><div class="tj-quick-date" id="tj-qd-0"></div></div>
-      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(1)">T+1</button><div class="tj-quick-date" id="tj-qd-1"></div></div>
-      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(2)">T+2</button><div class="tj-quick-date" id="tj-qd-2"></div></div>
-    </div>
-    <div id="tj-picker" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
   </div>
   <div class="sp-footer" data-stat="visits_tenjiku"></div>
 </div>
@@ -227,6 +225,23 @@
   <div class="sp-pop-card">
     <div class="sp-pop-title">Choose an hour</div>
     <div class="tj-hours-grid" id="tj-hourpop-grid"></div>
+  </div>
+</div>
+
+<!-- Date + hour pop-up -->
+<div id="tj-datepop" class="sp-pop sp-pop-clear">
+  <div class="sp-pop-card">
+    <button class="sp-pop-x" type="button" aria-label="Close">✕</button>
+    <div class="sp-pop-title">Choose a date and an hour</div>
+    <div class="tj-quick-row">
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(-1)">T-1</button><div class="tj-quick-date" id="tj-qd-m1"></div></div>
+      <div class="tj-quick"><button class="sp-btn is-current" type="button" onclick="tjQuick(0)">Today</button><div class="tj-quick-date" id="tj-qd-0"></div></div>
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(1)">T+1</button><div class="tj-quick-date" id="tj-qd-1"></div></div>
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(2)">T+2</button><div class="tj-quick-date" id="tj-qd-2"></div></div>
+    </div>
+    <div id="tj-picker" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
+    <div class="sp-label" style="margin:14px 0 8px">Then press an hour</div>
+    <div class="tj-hours-grid" id="tj-datepop-hours"></div>
   </div>
 </div>
 
@@ -438,11 +453,10 @@ function tjFsEnter() { if (tjFsOK() && !tjFsOn()) tjFsToggle(); }
 // ================================================================
 const TJ_MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
 const TJ_STEMS = '甲乙丙丁戊己庚辛壬癸', TJ_BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
-const TJ_EMOJI_BUILTIN = '☰ | 🌌\n☷ | 🌍\n☳ | 🌩️\n☵ | 💦\n☶ | ⛰️\n☴ | 🌬️\n☲ | 🔥\n☱ | 🏞️';
-let tjBusy = false, tjPicker = null, tjCur = null, tjHours = [], tjLinks = {}, tjEmoji = {}, tjReady = null, tjRowsNow = null;
+let tjBusy = false, tjPicker = null, tjCur = null, tjHours = [], tjLinks = {}, tjReady = null, tjRowsNow = null;
 function tjCacheLoad(k) { try { return JSON.parse(sessionStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
 function tjCacheSave(k, o) { try { sessionStorage.setItem(k, JSON.stringify(o)); } catch (e) { try { sessionStorage.removeItem(k); } catch (e2) {} } }
-let tjStarsCache = tjCacheLoad('tenjiku_stars_v1'), tjRowsCache = tjCacheLoad('tenjiku_rows_v1');
+let tjStarsCache = tjCacheLoad('tenjiku_stars_v1'), tjRowsCache = tjCacheLoad('tenjiku_rows_v2');
 function tjPad2(n) { return (n < 10 ? '0' : '') + n; }
 function tjSavedEmail() { try { return (JSON.parse(localStorage.getItem('go_saved_user')) || {}).email || ''; } catch (e) { return ''; } }
 function tjBusyShow(t) { document.getElementById('tj-busy-text').textContent = t || 'Loading'; document.getElementById('tj-busy').classList.add('show'); }
@@ -509,8 +523,20 @@ function tjUpdateQuickLabels() {
     if (el) el.textContent = tjPad2(d.getMonth() + 1) + '/' + tjPad2(d.getDate()) + '/' + d.getFullYear();
   });
 }
-function tjQuick(off) { const d = tjOffsetDate(off); tjPicker.set(d.getFullYear(), d.getMonth() + 1, d.getDate()); tjGo(); }
-function tjGo() { const v = tjPicker.get(); tjOpen(v.y, v.m, v.d, tjCur ? tjCur.branch : tjNowTarget().branch); }
+function tjQuick(off) { const d = tjOffsetDate(off); tjPicker.set(d.getFullYear(), d.getMonth() + 1, d.getDate()); }
+function tjOpenDatePop() {
+  if (!tjCur) return;
+  tjPicker.set(tjCur.y, tjCur.m, tjCur.d);
+  const grid = document.getElementById('tj-datepop-hours'), pop = document.getElementById('tj-datepop');
+  grid.innerHTML = '';
+  tjHours.forEach(function (x) {
+    const b = SPGo.hourButton(x);
+    if (x[0] === tjCur.branch) b.classList.add('is-current');
+    b.onclick = function () { pop.style.display = 'none'; const v = tjPicker.get(); tjOpen(v.y, v.m, v.d, x[0]); };
+    grid.appendChild(b);
+  });
+  pop.style.display = 'flex';
+}
 function tjStepDay(delta) { if (tjBusy || !tjCur) return; const t = new Date(tjCur.y, tjCur.m - 1, tjCur.d + delta); tjOpen(t.getFullYear(), t.getMonth() + 1, t.getDate(), tjCur.branch); }
 function tjStepHour(delta) {
   if (tjBusy || !tjCur) return;
@@ -577,10 +603,6 @@ function tjLoadLinks() {
     });
   });
 }
-function tjLoadEmoji() {
-  function parse(txt) { const o = {}; String(txt || '').split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l || l.charAt(0) === '#') return; const p = l.split('|').map(function (x) { return x.trim(); }); if (p[0] && p[1]) o[p[0]] = p[1]; }); return o; }
-  return fetch('trigram-emoji.txt', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (txt) { const o = parse(txt); tjEmoji = Object.keys(o).length ? o : parse(TJ_EMOJI_BUILTIN); });
-}
 
 // ── Backend ──
 function tjLoadStars(y, m, d, done) {
@@ -595,7 +617,7 @@ function tjLoadRows(labels, done) {
   const need = labels.filter(function (l) { return l && tjRowsCache[l] === undefined; });
   if (!need.length) { done({}); return; }
   gasJsonp('action=tenjiku&labels=' + encodeURIComponent(need.join(',')) + '&email=' + encodeURIComponent(tjSavedEmail()), function (data) {
-    if (data && data.rows) { Object.keys(data.rows).forEach(function (k) { if (data.rows[k]) tjRowsCache[k] = data.rows[k]; }); tjCacheSave('tenjiku_rows_v1', tjRowsCache); done({}); }
+    if (data && data.rows) { Object.keys(data.rows).forEach(function (k) { if (data.rows[k]) tjRowsCache[k] = data.rows[k]; }); tjCacheSave('tenjiku_rows_v2', tjRowsCache); done({}); }
     else done(data || { error: 'no_answer' });
   }, function (err) { done({ error: err }); }, 20000);
 }
@@ -637,44 +659,52 @@ function tjRender() {
   head.appendChild(tjGlossEl(c.branch));
   const info = tjHourInfo(c.branch);
   if (info[1]) { const r = document.createElement('div'); r.className = 'tj-hour-range'; r.textContent = '🕖 ' + info[1]; head.appendChild(r); }
-  tjRenderGrid();
+  tjRenderLabels(); tjRenderGrid();
+  const ck = document.getElementById('tj-clock'); if (!ck.firstChild) ck.appendChild(SPGo.clock());
 }
 function tjEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
-function tjRenderGrid() {
-  const c = tjCur, grid = document.getElementById('tj-grid'), form = tjForm(), caps = ['Year', 'Month', 'Day', 'Hour'], miss = [];
+const TJ_ORDER = [3, 2, 1, 0];     // columns left to right: Hour, Day, Month, Year (labels are stored Year, Month, Day, Hour)
+function tjRow(grid, leftNode, cells) { grid.appendChild(leftNode || tjEl('div', 'tj-cell')); cells.forEach(function (n) { grid.appendChild(n); }); }
+function tjTidy(grid) { Array.prototype.slice.call(grid.querySelectorAll('.tj-cell')).forEach(function (n) { if (!n.childNodes.length) n.style.padding = '0'; }); }
+function tjRenderLabels() {       // the basic date display: caption + Chinese label (not part of the answer)
+  const c = tjCur, grid = document.getElementById('tj-labels'), caps = ['Year', 'Month', 'Day', 'Hour'];
   grid.innerHTML = '';
-  const row = function (leftNode, cells) { grid.appendChild(leftNode || tjEl('div', 'tj-cell')); cells.forEach(function (n) { grid.appendChild(n); }); };
-  // 1. captions
-  row(null, caps.map(function (t) { const n = tjEl('div', 'tj-cell tj-cell--cap'); n.appendChild(tjEl('div', 'tj-cap', t)); return n; }));
-  // 2. the Chinese labels
-  row(null, c.labels.map(function (l) { const n = tjEl('div', 'tj-cell'); n.appendChild(tjGlossEl(l)); return n; }));
-  // 3. the hexagrams, with the toggle on the left
+  tjRow(grid, null, TJ_ORDER.map(function (i) { const n = tjEl('div', 'tj-cell tj-cell--cap'); n.appendChild(tjEl('div', 'tj-cap', caps[i])); return n; }));
+  tjRow(grid, null, TJ_ORDER.map(function (i) { const n = tjEl('div', 'tj-cell'); n.appendChild(tjGlossEl(c.labels[i])); return n; }));
+  tjTidy(grid);
+}
+function tjRenderGrid() {         // the answer: hexagrams and their names, one row per kind of text so that every row lines up
+  const c = tjCur, grid = document.getElementById('tj-grid'), form = tjForm(), miss = [], L = TJ_ORDER.map(function (i) { return c.labels[i]; });
+  grid.innerHTML = '';
+  const R = function (l) { return tjRowsCache[l]; };
+  // hexagrams, with the toggle on the left
   const tg = tjEl('div', 'tj-cell tj-cell--toggle');
-  const tb = tjEl('button', 'sp-tappable sp-tappable--icon', '✂️'); tb.type = 'button'; tb.setAttribute('aria-label', 'Switch between the whole hexagram and its two trigrams'); tb.setAttribute('aria-pressed', form === 'split' ? 'true' : 'false'); tb.onclick = tjToggleForm; tg.appendChild(tb);
-  row(tg, c.labels.map(function (l) {
-    const r = tjRowsCache[l], n = tjEl('div', 'tj-cell');
+  const tb = tjEl('button', 'sp-tappable sp-tappable--icon tj-toggle' + (form === 'split' ? ' is-cut' : '')); tb.type = 'button';
+  tb.appendChild(tjEl('span', 'tj-sc', '✂️'));
+  const tip = form === 'split' ? 'Tap to put the hexagram back together' : 'Tap to split each hexagram into its two trigrams';
+  tb.title = tip; tb.setAttribute('aria-label', tip); tb.setAttribute('aria-pressed', form === 'split' ? 'true' : 'false'); tb.onclick = tjToggleForm; tg.appendChild(tb);
+  tjRow(grid, tg, L.map(function (l) {
+    const r = R(l), n = tjEl('div', 'tj-cell');
     if (!r) { miss.push(l); n.appendChild(tjEl('div', 'tj-miss', '—')); return n; }
     const url = tjLinks[parseInt(r.num, 10)];
     const hex = tjEl(url ? 'a' : 'div', 'tj-hex' + (url ? ' sp-tappable' : ''));
     if (url) { hex.href = url; hex.target = '_blank'; hex.rel = 'noopener'; }
     hex.setAttribute('aria-label', 'Hexagram ' + r.num + ' ' + r.name);
     if (form === 'split') {
-      [[r.top, r.topName], [r.bottom, r.botName]].forEach(function (t) { const h = tjEl('span', 'tj-half'); h.appendChild(tjEl('span', 'tj-tri', t[0])); h.appendChild(tjEl('span', 'han tj-triname', t[1])); hex.appendChild(h); });
+      [[r.top, r.topName], [r.bottom, r.botName]].forEach(function (t) { const hf = tjEl('span', 'tj-half'); hf.appendChild(tjEl('span', 'tj-tri', t[0])); hf.appendChild(tjEl('span', 'han tj-triname', t[1])); hex.appendChild(hf); });
     } else hex.appendChild(tjEl('span', 'tj-glyph', r.glyph));
     n.appendChild(hex); return n;
   }));
-  // 4. the names: Chinese / Han Viet / English
-  row(null, c.labels.map(function (l) {
-    const r = tjRowsCache[l], n = tjEl('div', 'tj-cell tj-cell--names'); if (!r) return n;
-    n.appendChild(tjEl('div', 'han tj-name-han', r.name));
-    n.appendChild(tjEl('div', 'tj-emoji', [tjEmoji[r.top] || '', tjEmoji[r.bottom] || ''].filter(Boolean).join(' ')));
-    n.appendChild(tjEl('div', 'sp-hv tj-vn', r.vn1));
-    n.appendChild(tjEl('div', 'sp-hv tj-vn', r.vn2));
-    n.appendChild(tjEl('div', 'tj-en', r.en));
-    return n;
-  }));
-  Array.prototype.slice.call(grid.querySelectorAll('.tj-cell')).forEach(function (n) { if (!n.childNodes.length) n.style.padding = '0'; });
-  document.getElementById('tj-warn').textContent = miss.length ? 'Not found in the hexagram sheet: ' + miss.join(', ') : '';
+  // names: Chinese / emojis / Vietnamese part 1 / Vietnamese part 2 / English, each its own row
+  [['han tj-name-han', 'name'], ['tj-emoji', 'emoji'], ['sp-hv tj-vn', 'vn1'], ['sp-hv tj-vn', 'vn2'], ['tj-en', 'en']].forEach(function (k, ri) {
+    tjRow(grid, null, L.map(function (l) { const r = R(l), n = tjEl('div', 'tj-cell tj-cell--names' + (ri === 0 ? ' tj-cell--first' : '')); if (r && r[k[1]]) n.appendChild(tjEl('div', k[0], r[k[1]])); return n; }));
+  });
+  // the hour column's own button, just under it
+  const hb = tjEl('button', 'sp-btn tj-hourbtn', 'Another hour'); hb.type = 'button'; hb.onclick = tjPickHour;
+  const hn = tjEl('div', 'tj-cell tj-cell--btn'); hn.appendChild(hb);
+  tjRow(grid, null, [hn, tjEl('div', 'tj-cell'), tjEl('div', 'tj-cell'), tjEl('div', 'tj-cell')]);
+  tjTidy(grid);
+  document.getElementById('tj-warn').textContent = miss.length ? 'Not found in the hexagram sheet: ' + miss.filter(function (v, i, a) { return a.indexOf(v) === i; }).join(', ') : '';
 }
 
 // ── Init ──
@@ -684,11 +714,12 @@ document.addEventListener('click', function(e) {
   if (popup && popup.style.display === 'flex' && corner && !popup.contains(e.target) && !corner.contains(e.target)) popup.style.display = 'none';
 });
 function tjStart() {
+  const dpop = document.getElementById('tj-datepop'); dpop.addEventListener('click', function (e) { if (e.target === dpop || e.target.closest('.sp-pop-x')) dpop.style.display = 'none'; });
   const hp = document.getElementById('tj-hourpop'); hp.addEventListener('click', function (e) { if (e.target === hp) hp.style.display = 'none'; });
   const pop = document.getElementById('tj-pop'); pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.sp-pop-x')) tjClosePop(); });
-  tjPicker = SPGo.datePicker({ mount: document.getElementById('tj-picker'), label: 'Or pick another date:', weekStart: 1, years: SPGo.yearsOpt('hours'), selected: function () { return tjCur; }, onPick: function () { tjGo(); } });
+  tjPicker = SPGo.datePicker({ mount: document.getElementById('tj-picker'), label: 'Or pick another date:', weekStart: 1, years: SPGo.yearsOpt('hours'), selected: function () { return tjCur; }, onPick: function () {} });
   tjUpdateQuickLabels();
-  tjReady = Promise.all([tjLoadHours(), tjLoadDict(), tjLoadLinks(), tjLoadEmoji()]);
+  tjReady = Promise.all([tjLoadHours(), tjLoadDict(), tjLoadLinks()]);
   SPGo.splash({ list: 'splashes.txt', fallback: [], key: 'tenjiku_last_splash', splash: 'tj-splash-bg' });
   SPGo.footer();
   SPGo.header();
