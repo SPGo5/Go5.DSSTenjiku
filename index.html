@@ -1,0 +1,700 @@
+<!-- === FILE: Tenjiku DSS (Yijing)  |  REPO: Go5.DSSTenjiku  |  upload it as "index.html" in that repo === -->
+<!--
+  ════════════════════════════════════════════════════════════
+  DSS TENJIKU (Yijing: the 64 hexagrams of the Year / Month / Day / Hour) — SPGo PORTAL — DESIGN SYSTEM RULES FOR CLAUDE
+  ════════════════════════════════════════════════════════════
+  Independent app (repo Go5.DSSTenjiku), part of the DSS family (sibling of Kosame, Kami, Jikan). Built on the Jikan shell.
+  Shared design (colours, fonts, buttons, pop-ups, date picker, header, footer):
+    https://spgo5.github.io/Go5.SHARED/spgo-core.css   spgo-core.js   spgo-extras.js
+  Shared settings you can edit as txt files (Go5.SHARED): header.txt, footer.txt, footer-logos.txt, hanviet.txt, hours.txt
+
+  RULES (same as every SPGo app):
+  0. INFORMATION IS NEVER BOXED. Chinese labels, names and dates are plain text. Only pressable things look like buttons.
+  1. PRESSABLE BUTTONS = shared class "sp-btn". Emoji / icon buttons = "sp-tappable" (the glow). Do NOT restyle them locally.
+  2. DATE PICKER = SPGo.datePicker (shared). HOUR BUTTONS = SPGo.hourButton (shared).
+  3. HEADER = <div class="sp-header"> (texts/logo in app-header.txt).  FOOTER = <div class="sp-footer" data-stat="visits_tenjiku">.
+  4. POP-UP = shared .sp-pop / .sp-pop-card / .sp-pop-x.
+  5. NEVER redeclare spgo-core.js globals with let/const/var. Assign only.  6. Buttons are never red.
+
+  HOW IT WORKS
+  - Opens on the CURRENT Year / Month / Day / Hour (CM day: the day starts at 23:00). Day and hour arrows step; "Choose another hour" and the date picker pick another time.
+  - The 4 Chinese labels come from the backend: action=stars (Year / Month / Day labels of the date, same as Kosame and Jikan). The Hour label is worked out
+    here from the Day label and the hour (甲/己 day: 子 hour = 甲子, 乙/庚 day = 丙子, 丙/辛 = 戊子, 丁/壬 = 庚子, 戊/癸 = 壬子, then in order).
+  - Then action=tenjiku&labels=Y,M,D,H&email=... (file Tenjiku.gs) looks each label up in column A of the hexagram sheet and returns the hexagram.
+  - Left toggle ✂️: whole hexagram (䷁) or split (top trigram above, bottom trigram below, with their names).
+  - Hexagram links: tenjiku-links.txt  (number | link). A hexagram with a link glows and opens it in a new tab; without a link it is plain.
+  - Trigram emojis: trigram-emoji.txt.   Splash pictures: splashes.txt.   Header: app-header.txt.
+  - Tier 1 only (the backend checks too). Opened from Kosame:  ../Go5.DSSTenjiku/index.html?from=kosame&y=YYYY&m=M&d=D ; the back button returns to Kosame.
+  - Google sign-in redirect address = this page's address → add  https://spgo5.github.io/Go5.DSSTenjiku/index.html  in Google Cloud Console.
+  - Visit counter uses Stats sheet key "visits_tenjiku" (add the row to enable).
+  ════════════════════════════════════════════════════════════
+-->
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="only light">
+  <meta name="darkreader-lock">
+  <meta name="theme-color" content="#00004a">
+  <link rel="manifest" href="manifest.json">
+  <title>DSS Tenjiku</title>
+  <meta name="apple-mobile-web-app-title" content="Tenjiku">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="application-name" content="Tenjiku">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Crimson+Pro:ital,wght@0,300;0,400;0,600;1,300;1,400&family=Cormorant+Garamond:ital,wght@0,300;0,400;0,700;1,300&family=Klee+One&family=IM+Fell+English:ital@0;1&family=Noto+Sans+Symbols+2&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Ma+Shan+Zheng&family=Corinthia&family=Iansui&display=swap" rel="stylesheet">
+  <meta property="og:title" content="DSS Tenjiku · Yijing">
+  <meta property="og:image" content="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png">
+  <link rel="icon" type="image/png" href="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png">
+  <link rel="apple-touch-icon" href="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png">
+  <link rel="stylesheet" href="https://spgo5.github.io/Go5.SHARED/spgo-core.css">
+<style>
+/* ── Tenjiku-specific CSS only (everything else is shared) ── */
+#logout-popup button.btn-blue { border-color: rgba(0,191,255,0.4); color: rgba(0,191,255,0.85); }
+#screen-tj-login { background: linear-gradient(180deg, #000073 0%, #00004a 100%); justify-content: center; padding: 40px 24px; text-align: center; }
+.sp-header[data-home] .sp-header-logo { cursor: pointer; }
+.tj-wrap { position: relative; z-index: 1; width: 100%; max-width: 420px; display: flex; flex-direction: column; align-items: center; text-align: center; }
+.tj-pop-sub { font-family: 'Cinzel', serif; font-size: 13px; letter-spacing: 0.06em; color: rgba(0,229,255,0.6); margin-bottom: 10px; }
+
+/* ── date bar + hour bar (same look as Kosame / Jikan) ── */
+.tj-info { width: 100%; display: flex; flex-direction: column; align-items: center; gap: var(--space-in-block); }
+.tj-datebar { width: 100%; display: flex; align-items: center; gap: 10px; }
+.tj-datebox { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 6px; }   /* information, not a button: no box, no border, no shade */
+.tj-datebox .tj-res-date  { margin: 0; font-size: 20px; }
+.tj-datebox .tj-res-lunar { margin: 0; font-size: 20px; }
+.tj-res-date { font-family: 'Cinzel', serif; letter-spacing: 0.08em; color: #f5f0e8; text-shadow: 0 0 8px rgba(255,245,80,0.6); }
+.tj-res-lunar { font-family: 'Cormorant Garamond', serif; font-weight: 400; color: #c8a96e; }
+.tj-arrow { flex: none; width: 46px; height: 58px; border-radius: 12px; color: var(--sky); display: flex; align-items: center; justify-content: center; }
+.tj-arrow svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; }
+.tj-arrow:disabled { opacity: 0.35; cursor: default; }
+.tj-hourbar { width: 100%; display: flex; align-items: center; gap: 10px; }
+.tj-hour-head { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 6px 6px; }
+.tj-hour-range { font-family: 'Crimson Pro', serif; font-size: 15px; color: #f5f0e8; margin-top: 2px; }
+.tj-han { font-size: 26px; color: #f5f0e8; text-shadow: 0 0 6px rgba(255,255,255,0.35); }
+.tj-cap { font-family: 'Cinzel', serif; font-size: 9px; letter-spacing: 0.15em; text-transform: uppercase; color: rgba(255,255,255,0.35); }
+
+/* ── the 4 columns: Year / Month / Day / Hour ── */
+.tj-grid { width: 100%; display: grid; grid-template-columns: 34px repeat(4, minmax(0, 1fr)); column-gap: 6px; row-gap: 0; align-items: start; }
+.tj-cell { min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; padding: 6px 0 4px; }   /* information: no box */
+.tj-cell--cap { padding-bottom: 0; }
+.tj-cell--names { padding-top: 10px; gap: 4px; }
+.tj-cell--toggle { align-items: center; justify-content: center; height: 92px; padding: 6px 0 4px; }
+.tj-hex { width: 100%; height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #f5f0e8; text-decoration: none; background: none; border: none; padding: 0; font-family: inherit; }
+.tj-glyph { font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Symbols', 'DejaVu Sans', sans-serif; font-size: 64px; line-height: 1; color: #f5f0e8; text-shadow: 0 0 8px rgba(255,255,255,0.3); }
+.tj-half { width: 100%; height: 46px; display: flex; align-items: center; justify-content: center; gap: 5px; }
+.tj-half + .tj-half { border-top: 1px solid rgba(255,255,255,0.18); }
+.tj-tri { font-family: 'Noto Sans Symbols 2', 'Segoe UI Symbol', 'Apple Symbols', 'DejaVu Sans', sans-serif; font-size: 30px; line-height: 1; color: #f5f0e8; }
+.tj-triname { font-size: 17px; color: #f5f0e8; }
+.tj-name-han { font-size: 17px; color: #f5f0e8; line-height: 1.2; }
+.tj-emoji { font-size: 15px; line-height: 1.2; }
+.tj-vn { font-size: 14px; line-height: 1.25; }
+.tj-en { font-family: 'Crimson Pro', serif; font-size: 14px; line-height: 1.25; color: rgba(255,255,255,0.75); }
+.tj-miss { font-size: 12px; color: rgba(255,255,255,0.45); }
+.tj-hours-grid { width: 100%; display: grid; grid-template-columns: repeat(3, 1fr); column-gap: 10px; row-gap: 14px; padding-bottom: 8px; }
+.tj-quick-row { display: flex; gap: 8px; width: 100%; max-width: 420px; }
+.tj-quick { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.tj-quick button { width: 100%; padding: 11px 2px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.06em; }
+.tj-quick-date { font-family: 'Crimson Pro', serif; font-size: 12px; color: rgba(255,255,255,0.4); }
+.tj-more { width: 100%; max-width: 420px; }
+.tj-another { display: block; margin: 0 auto; width: 80%; max-width: 330px; padding: 14px 8px; font-family: "IM Fell English", serif; font-size: 17px; font-weight: 700; letter-spacing: 0.06em; }   /* same as Jikan's "another hour" button */
+</style>
+</head>
+<body>
+
+
+<!-- Profile pic corner -->
+<div id="profile-corner" onclick="toggleLogoutPopup()">
+  <img id="profile-corner-img" src="" alt="">
+  <div id="profile-corner-code"></div>
+</div>
+<div id="logout-popup">
+  <button class="btn-blue" onclick="showProfilePicUploader()">👤 Change profile pic</button>
+  <button class="btn-blue" onclick="useDefaultProfilePic()">👤 Use default profile pic</button>
+  <button onclick="doLogout()">⟵ Log out</button>
+</div>
+
+<!-- Profile Pic Uploader Modal -->
+<div id="profile-pic-modal" style="display:none; position:fixed; inset:0; z-index:99999; background:rgba(0,0,40,0.92); flex-direction:column; align-items:center; justify-content:center; padding:24px;">
+  <div style="background:#000073; border:1px solid rgba(0,191,255,0.3); border-radius:16px; padding:24px; width:100%; max-width:380px; display:flex; flex-direction:column; align-items:center; gap:16px;">
+    <div style="font-family:'Cinzel',serif; font-size:14px; color:var(--sky,#00BFFF); letter-spacing:0.12em;">Change Profile Pic</div>
+    <div class="sp-hint sp-warn" style="margin:0;">Replacing this photo permanently deletes it. There's no profile album like Facebook.</div>
+    <div id="ppu-step1" style="width:100%; display:flex; flex-direction:column; align-items:center; gap:12px;">
+      <label style="width:100%; padding:14px; background:rgba(0,191,255,0.1); border:1px dashed rgba(0,191,255,0.4); border-radius:10px; text-align:center; cursor:pointer; font-family:'Crimson Pro',serif; font-size:14px; color:#00BFFF;">
+        📁 Pick a photo
+        <input type="file" accept="image/*" id="ppu-file-input" style="display:none;" onchange="ppuFileChosen(this)">
+      </label>
+    </div>
+    <div id="ppu-step2" style="display:none; width:100%; flex-direction:column; align-items:center; gap:12px;">
+      <div class="sp-hint" style="margin:0;">Drag to reposition · Pinch or scroll to zoom</div>
+      <div class="sp-hint" style="margin:-6px 0 0;">Tap the circle to pick a different photo</div>
+      <div id="ppu-crop-wrap" style="position:relative; width:260px; height:260px; border-radius:50%; overflow:hidden; border:3px solid rgba(204,255,0,0.8); cursor:grab; touch-action:none; flex-shrink:0;" ondblclick="document.getElementById('ppu-file-input').click()">
+        <img id="ppu-img" style="position:absolute; transform-origin:top left;" draggable="false">
+      </div>
+      <div style="display:flex; gap:10px; width:100%;">
+        <button data-tip="zoom-out" onclick="ppuZoom(-0.1)" style="flex:1; padding:10px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:white; border-radius:8px; font-size:18px; cursor:pointer;">−</button>
+        <button data-tip="zoom-in" onclick="ppuZoom(0.1)" style="flex:1; padding:10px; background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.2); color:white; border-radius:8px; font-size:18px; cursor:pointer;">+</button>
+      </div>
+      <button id="ppu-fit-btn" onclick="ppuFitObject()" style="width:100%; padding:10px; background:rgba(204,255,0,0.12); border:1px solid rgba(204,255,0,0.5); color:#ccff00; border-radius:8px; font-family:'Cinzel',serif; font-size:12px; letter-spacing:0.1em; cursor:pointer;">⊡ Fit object inside circle</button>
+      <button onclick="ppuUpload()" id="ppu-upload-btn" style="width:100%; padding:14px; background:#00BFFF; color:#000073; font-family:'Cinzel',serif; font-size:13px; font-weight:700; border:none; border-radius:10px; cursor:pointer; letter-spacing:0.1em;">Save & Upload</button>
+      <div id="ppu-status" style="font-family:'Crimson Pro',serif; font-size:13px; color:rgba(255,255,255,0.7); font-style: normal; text-align:center; min-height:20px;"></div>
+    </div>
+    <button onclick="closePpuModal()" style="background:none; border:none; color:rgba(255,255,255,0.4); font-family:'Cinzel',serif; font-size:11px; cursor:pointer; letter-spacing:0.1em;">✕ Cancel</button>
+  </div>
+</div>
+
+
+
+
+<!-- LOGIN -->
+<div id="screen-tj-login" class="screen active" data-screen-name="Login">
+  <div class="sp-header" data-name="DSS Tenjiku" data-logo="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png" data-sub="Yijing"></div>
+  <div class="card" onclick="startGoogleLogin()" style="max-width:320px;width:100%;justify-content:center;gap:12px;cursor:pointer;">
+    <svg width="20" height="20" viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    <span style="font-family:'Cinzel',serif;font-size:14px;color:white;">Sign in with Google</span>
+  </div>
+  <div id="login-error-tj" class="sp-status" style="margin-top:16px;display:none;max-width:320px;text-align:center;"></div>
+  <div class="sp-footer" data-stat="visits_tenjiku"></div>
+</div>
+
+<!-- VERIFYING -->
+<div id="screen-tj-verify" class="screen" style="justify-content:center;gap:20px;" data-screen-name="Verifying">
+  <img src="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png" class="sp-loading-img" style="width:80px;height:auto;object-fit:contain;">
+  <div class="sp-loading">Loading…</div>
+</div>
+
+<!-- SPLASH -->
+<div id="screen-tj-splash" class="screen" style="padding:0; position:relative; overflow:hidden;" data-screen-name="Tenjiku">
+  <div id="tj-splash-bg" class="sp-splash-bg" style="position:absolute; inset:0; z-index:0;"></div>
+  <div style="position:absolute; inset:0; background: rgba(0,0,50,0.45); z-index:1;"></div>
+  <div style="position:relative; z-index:2; display:flex; flex-direction:column; align-items:center; justify-content:center; min-height:100dvh; padding: 40px 20px; text-align:center;" onclick="tjEnter()">
+    <div class="brand brand--lg" style="margin-bottom:30px;">
+      <div class="brand-title">DSS Tenjiku</div>
+      <img class="brand-logo" src="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png" alt="Tenjiku">
+      <div class="brand-sub">Yijing</div>
+    </div>
+    <div class="sp-hint" style="margin-bottom:40px">Tap anywhere to enter</div>
+  </div>
+</div>
+
+<!-- MAIN: the 4 hexagrams -->
+<div id="screen-tj-main" class="screen sp-has-bg" data-screen-name="Tenjiku">
+  <div class="sp-page-bg"></div>
+  <div class="sp-page-bg-dim"></div>
+  <div class="inner-header" id="tj-back-row" style="max-width:420px; width:100%; display:none;">
+    <button class="back-btn" type="button" onclick="tjBackToKosame()">‹<span class="back-btn-label">Kosame DSS</span></button>
+  </div>
+  <div class="sp-header" data-name="DSS Tenjiku" data-logo="https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png" data-sub="Yijing"></div>
+  <div class="tj-wrap sp-blocks">
+    <div class="tj-info">
+      <div class="tj-datebar">
+        <button class="sp-btn tj-arrow" id="tj-dprev" type="button" aria-label="Previous day" onclick="tjStepDay(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+        <div class="tj-datebox"><div class="tj-res-date" id="tj-date"></div><div class="tj-res-lunar" id="tj-lunar"></div></div>
+        <button class="sp-btn tj-arrow" id="tj-dnext" type="button" aria-label="Next day" onclick="tjStepDay(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      </div>
+      <div class="tj-hourbar">
+        <button class="sp-btn tj-arrow" id="tj-hprev" type="button" aria-label="Previous hour" onclick="tjStepHour(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5"/><path d="m12 19-7-7 7-7"/></svg></button>
+        <div class="tj-hour-head" id="tj-hour-head"></div>
+        <button class="sp-btn tj-arrow" id="tj-hnext" type="button" aria-label="Next hour" onclick="tjStepHour(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
+      </div>
+    </div>
+    <div class="section-divider"></div>
+    <div class="sp-block">
+      <div class="tj-grid" id="tj-grid"></div>
+      <div class="warning-text" id="tj-warn" style="margin-top:10px"></div>
+      <p class="sp-hint" style="margin-top:12px">✂️ switches between the whole hexagram and its two trigrams.</p>
+    </div>
+    <div class="sp-block"><button class="sp-btn tj-another" type="button" onclick="tjPickHour()">Choose another hour</button></div>
+    <div class="section-divider"></div>
+    <div class="tj-more">
+      <div class="sp-section-title">To view another date</div>
+      <svg class="sp-chevrons" viewBox="0 0 24 24" aria-hidden="true"><path d="m7 6 5 5 5-5"/><path d="m7 13 5 5 5-5"/></svg>
+    </div>
+    <div class="tj-quick-row">
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(-1)">T-1</button><div class="tj-quick-date" id="tj-qd-m1"></div></div>
+      <div class="tj-quick"><button class="sp-btn is-current" type="button" onclick="tjQuick(0)">Today</button><div class="tj-quick-date" id="tj-qd-0"></div></div>
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(1)">T+1</button><div class="tj-quick-date" id="tj-qd-1"></div></div>
+      <div class="tj-quick"><button class="sp-btn" type="button" onclick="tjQuick(2)">T+2</button><div class="tj-quick-date" id="tj-qd-2"></div></div>
+    </div>
+    <div id="tj-picker" style="width:100%; display:flex; flex-direction:column; align-items:center;"></div>
+  </div>
+  <div class="sp-footer" data-stat="visits_tenjiku"></div>
+</div>
+
+<!-- Hour pick-list pop-up -->
+<div id="tj-hourpop" class="sp-pop sp-pop-clear">
+  <div class="sp-pop-card">
+    <div class="sp-pop-title">Choose an hour</div>
+    <div class="tj-hours-grid" id="tj-hourpop-grid"></div>
+  </div>
+</div>
+
+<!-- Message pop-up -->
+<div id="tj-pop" class="sp-pop">
+  <div class="sp-pop-card light-box sp-oracle-card">
+    <button class="sp-pop-x" type="button" aria-label="Close">✕</button>
+    <div class="sp-pop-title" id="tj-pop-title"></div>
+    <div class="tj-pop-sub" id="tj-pop-sub"></div>
+    <div class="sp-pop-text" id="tj-pop-text"></div>
+  </div>
+</div>
+
+<div id="tj-busy" class="sp-busy"><div class="sp-busy-text" id="tj-busy-text">Loading</div></div>
+
+<script src="https://spgo5.github.io/Go5.SHARED/spgo-core.js"></script>
+<script src="https://spgo5.github.io/Go5.SHARED/spgo-extras.js"></script>
+<script>
+// ================================================================
+// DSS Tenjiku — the 64 hexagrams of the Year / Month / Day / Hour
+// ================================================================
+function renderScreen(screenId) {
+  document.querySelectorAll('.screen').forEach(s => { s.classList.remove('active'); s.style.display = 'none'; });
+  const el = document.getElementById(screenId);
+  if (el) { el.style.display = 'flex'; el.classList.add('active'); window.scrollTo(0, 0); }
+}
+function goTo(screenId, _fromPopState) {
+  renderScreen(screenId);
+  if (!_fromPopState) {
+    try { history.pushState({ spgoScreen: screenId }, '', location.pathname + location.search + location.hash); } catch(e) {}
+  }
+}
+window.addEventListener('popstate', function(e) { if (e.state && e.state.spgoGuard) return; goTo((e.state && e.state.spgoScreen) || 'screen-tj-main', true); });
+// Back-button floor (shared system, spgo-extras.js): launched on its own -> this home is the last back destination; launched inside SPGo -> back may leave
+if (!(window.SPGo && SPGo.homeGuard && SPGo.homeGuard({ home: 'screen-tj-main' }))) {
+  try { history.replaceState({ spgoScreen: 'screen-tj-main' }, '', location.pathname + location.search + location.hash); } catch(e) {}
+}
+
+// ── JSONP helper ──
+function gasJsonp(params, onSuccess, onError, timeoutMs) {
+  const cbName = 'gasCB_' + Date.now() + '_' + Math.floor(Math.random()*9999);
+  const script = document.createElement('script');
+  const timer = setTimeout(() => { cleanup(); if (onError) onError('Timeout'); }, timeoutMs || 15000);
+  function cleanup() { clearTimeout(timer); delete window[cbName]; if (script.parentNode) script.parentNode.removeChild(script); }
+  window[cbName] = function(data) { cleanup(); onSuccess(data); };
+  script.onerror = function() { cleanup(); if (onError) onError('Script load failed'); };
+  document.head.appendChild(script);
+  script.src = GAS_URL + '?' + params + '&callback=' + cbName;
+}
+
+// ── Login ──
+function showLoginError(msg) {
+  const el = document.getElementById('login-error-tj');
+  if (el) { el.textContent = msg; el.style.display = 'block'; }
+  goTo('screen-tj-login');
+}
+function showVerifying() { goTo('screen-tj-verify'); }
+
+// The Google OAuth redirect address is THIS page's address.
+// It must be listed under "Authorized redirect URIs" in Google Cloud Console.
+function tjRedirectUri() {
+  let p = window.location.pathname;
+  if (p.charAt(p.length - 1) === '/') p += 'index.html';
+  return window.location.origin + p;
+}
+
+function startGoogleLogin() {
+  const el = document.getElementById('login-error-tj');
+  if (el) el.style.display = 'none';
+  const params = new URLSearchParams({
+    client_id: GOOGLE_CLIENT_ID,
+    redirect_uri: tjRedirectUri(),
+    response_type: 'token',
+    scope: 'email profile',
+    prompt: 'select_account'
+  });
+  window.location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + params.toString();
+}
+
+async function validateWithToken(token) {
+  showVerifying();
+  try {
+    const resp = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
+      headers: { Authorization: 'Bearer ' + token }
+    });
+    if (!resp.ok) { showLoginError('Google userinfo failed: ' + resp.status); return; }
+    const info = await resp.json();
+    const email = info.email;
+    if (!email) { showLoginError('Could not get your email. Please try again.'); return; }
+
+    gasJsonp('action=validateEmail&email=' + encodeURIComponent(email), function(data) {
+      if (data.valid) {
+        currentUser = data.idCode || email;
+        currentUserName = data.name || data.idCode || email;
+        currentFsSubscriber = data.fsSubscriber === true;
+        currentHasPortal = data.hasPortal === true;
+        currentHasBara = data.hasBara === true;
+        currentTier = data.tier || 0;
+        isGuest = false;
+        try {
+          localStorage.setItem('go_saved_user', JSON.stringify({
+            user: currentUser, name: currentUserName,
+            fs: currentFsSubscriber, portal: currentHasPortal,
+            hasBara: currentHasBara, tier: currentTier,
+            email: email, savedAt: Date.now()
+          }));
+        } catch(e) {}
+        setHomeState();
+        updateProfileCorner();
+      } else {
+        showLoginError('Your account (' + email + ') is not registered.');
+      }
+    }, function(err) {
+      showLoginError('Backend (Apps Script) connection failed: ' + err);
+    });
+  } catch(e) {
+    showLoginError('Google userinfo request threw: ' + e.message);
+  }
+}
+
+function checkOAuthReturn() {
+  const hash = window.location.hash;
+  if (hash && hash.includes('access_token')) {
+    const params = new URLSearchParams(hash.substring(1));
+    const token = params.get('access_token');
+    if (token) {
+      history.replaceState({}, '', window.location.pathname);
+      validateWithToken(token);
+      return;
+    }
+  }
+  try {
+    const saved = localStorage.getItem('go_saved_user');
+    if (saved) {
+      const s = JSON.parse(saved);
+      const age = Date.now() - (s.savedAt || 0);
+      if (age < 30 * 24 * 3600 * 1000 && s.user && s.email) {
+        currentUser = s.user;
+        currentUserName = s.name || s.user;
+        currentFsSubscriber = !!s.fs;
+        currentHasPortal = !!s.portal;
+        currentHasBara = !!s.hasBara;
+        currentTier = s.tier || 0;
+        isGuest = false;
+        setHomeState();
+        updateProfileCorner();
+        return;
+      } else {
+        localStorage.removeItem('go_saved_user');
+      }
+    }
+  } catch(e) {}
+  goTo('screen-tj-login');
+}
+
+
+
+// ── Home state: opened from Kosame with a date -> straight to the hexagrams (no splash); otherwise splash -> now ──
+function setHomeState() {
+  if (tjFromKosame() && tjParamDate()) tjEnterDirect(); else if (tjFromKosame()) tjEnter(); else goTo('screen-tj-splash');
+}
+// ── Logout ──
+function toggleLogoutPopup() {
+  const popup = document.getElementById('logout-popup');
+  if (!popup) return;
+  popup.style.display = popup.style.display === 'flex' ? 'none' : 'flex';
+}
+function doLogout() {
+  try { localStorage.removeItem('go_saved_user'); } catch(e) {}
+  const popup = document.getElementById('logout-popup');
+  if (popup) popup.style.display = 'none';
+  currentUser = null; currentUserName = 'Guest';
+  currentFsSubscriber = false; currentHasPortal = false;
+  currentHasBara = false; currentTier = 0; isGuest = false;
+  updateProfileCorner();
+  goTo('screen-tj-login');
+}
+
+// Hooks that the shared core may call
+function applyTierGating() {}
+function applyFsSubscriberGating() {}
+function guestLogin() {}
+function showIdInput() {}
+function loginWithId() {}
+function handleGoogleLogin() {}
+function initGoogleAuth() {}
+function getTimeGreeting() { const h = new Date().getHours(); return h<12?'Good morning':h<17?'Good afternoon':h<21?'Good evening':'Good night'; }
+
+
+
+// ── Full screen toggle (browser only; the installed app is already full screen) ──
+const TJ_ICON_FS_ON  = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/></svg>';
+const TJ_ICON_FS_OFF = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/></svg>';
+function tjIsApp() { if (document.fullscreenElement || document.webkitFullscreenElement) return false; return !!((window.matchMedia && window.matchMedia('(display-mode: fullscreen), (display-mode: standalone), (display-mode: minimal-ui)').matches) || navigator.standalone); }
+function tjFsOK() { const d = document; return !tjIsApp() && !!(d.fullscreenEnabled || d.webkitFullscreenEnabled); }
+function tjFsOn() { const d = document; return !!(d.fullscreenElement || d.webkitFullscreenElement); }
+function tjFsToggle() {
+  const d = document, e = d.documentElement;
+  try { const p = tjFsOn() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (p && p.catch) p.catch(function () {}); } catch (x) {}
+}
+function tjFsIcon() {}
+function tjFsEnter() { if (tjFsOK() && !tjFsOn()) tjFsToggle(); }
+
+
+
+
+// ================================================================
+// The app
+// ================================================================
+const TJ_MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const TJ_STEMS = '甲乙丙丁戊己庚辛壬癸', TJ_BRANCHES = '子丑寅卯辰巳午未申酉戌亥';
+const TJ_EMOJI_BUILTIN = '☰ | 🌌\n☷ | 🌍\n☳ | 🌩️\n☵ | 💦\n☶ | ⛰️\n☴ | 🌬️\n☲ | 🔥\n☱ | 🏞️';
+let tjBusy = false, tjPicker = null, tjCur = null, tjHours = [], tjLinks = {}, tjEmoji = {}, tjReady = null, tjRowsNow = null;
+function tjCacheLoad(k) { try { return JSON.parse(sessionStorage.getItem(k) || '{}') || {}; } catch (e) { return {}; } }
+function tjCacheSave(k, o) { try { sessionStorage.setItem(k, JSON.stringify(o)); } catch (e) { try { sessionStorage.removeItem(k); } catch (e2) {} } }
+let tjStarsCache = tjCacheLoad('tenjiku_stars_v1'), tjRowsCache = tjCacheLoad('tenjiku_rows_v1');
+function tjPad2(n) { return (n < 10 ? '0' : '') + n; }
+function tjSavedEmail() { try { return (JSON.parse(localStorage.getItem('go_saved_user')) || {}).email || ''; } catch (e) { return ''; } }
+function tjBusyShow(t) { document.getElementById('tj-busy-text').textContent = t || 'Loading'; document.getElementById('tj-busy').classList.add('show'); }
+function tjBusyHide() { document.getElementById('tj-busy').classList.remove('show'); }
+function tjSetBusy(b) { tjBusy = b; document.querySelectorAll('.tj-arrow').forEach(function (a) { a.disabled = b; }); if (b) tjBusyShow('Loading'); else tjBusyHide(); }
+function tjOffsetDate(off) { const t = SPGo.cmToday(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + off); }
+
+function tjShowPop(title, sub, text) {
+  document.getElementById('tj-pop-title').classList.add('sp-status'); document.getElementById('tj-pop-text').classList.add('sp-status');
+  document.getElementById('tj-pop-title').textContent = title;
+  document.getElementById('tj-pop-sub').textContent = sub || ''; document.getElementById('tj-pop-sub').style.display = sub ? 'block' : 'none';
+  document.getElementById('tj-pop-text').textContent = text;
+  document.getElementById('tj-pop').style.display = 'flex';
+}
+var tjPopOnClose = null;
+function tjClosePop() { document.getElementById('tj-pop').style.display = 'none'; if (tjPopOnClose) { const f = tjPopOnClose; tjPopOnClose = null; f(); } }
+
+// ── Opened from Kosame ──
+function tjQuery() { try { return new URLSearchParams(location.search); } catch (e) { return new URLSearchParams(''); } }
+function tjFromKosame() { return tjQuery().get('from') === 'kosame'; }
+function tjParamDate() {
+  const q = tjQuery(), y = parseInt(q.get('y'), 10), m = parseInt(q.get('m'), 10), d = parseInt(q.get('d'), 10);
+  if (!y || !m || !d || m < 1 || m > 12 || d < 1 || d > 31) return null;
+  return { y: y, m: m, d: d };
+}
+function tjBackToKosame() {
+  const c = tjCur || tjParamDate();
+  location.href = '../Go5.DSSKosame/index.html?resume=1' + (c ? '&y=' + c.y + '&m=' + c.m + '&d=' + c.d : '');
+}
+function tjTierOK() {
+  if (currentTier === 1) return true;
+  tjPopOnClose = function () { if (tjFromKosame()) tjBackToKosame(); };
+  tjShowPop('DST subscription\'s required.', '', 'Tenjiku is for current DST users only.');
+  return false;
+}
+
+// ── Now (CM day: 23:00-01:00 = 子 of the next day) ──
+function tjNowTarget() {
+  const n = new Date(), h = n.getHours(), day = SPGo.cmToday();
+  return { y: day.getFullYear(), m: day.getMonth() + 1, d: day.getDate(), branch: TJ_BRANCHES.charAt(Math.floor(((h + 1) % 24) / 2)) };
+}
+function tjEnter() {
+  tjFsEnter();
+  goTo('screen-tj-main');
+  if (!tjTierOK()) return;
+  document.getElementById('tj-back-row').style.display = tjFromKosame() ? 'flex' : 'none';
+  tjUpdateQuickLabels();
+  const t = tjNowTarget(); tjOpen(t.y, t.m, t.d, t.branch);
+}
+function tjEnterDirect() {
+  tjFsEnter();
+  goTo('screen-tj-main');
+  if (!tjTierOK()) return;
+  document.getElementById('tj-back-row').style.display = 'flex';
+  tjUpdateQuickLabels();
+  const d = tjParamDate(), tn = tjNowTarget();
+  tjOpen(d.y, d.m, d.d, (d.y === tn.y && d.m === tn.m && d.d === tn.d) ? tn.branch : TJ_BRANCHES.charAt(0));      // today: the hour you are in; another date: the first hour
+}
+
+// ── Date ──
+function tjUpdateQuickLabels() {
+  [[-1, 'm1'], [0, '0'], [1, '1'], [2, '2']].forEach(function (p) {
+    const d = tjOffsetDate(p[0]), el = document.getElementById('tj-qd-' + p[1]);
+    if (el) el.textContent = tjPad2(d.getMonth() + 1) + '/' + tjPad2(d.getDate()) + '/' + d.getFullYear();
+  });
+}
+function tjQuick(off) { const d = tjOffsetDate(off); tjPicker.set(d.getFullYear(), d.getMonth() + 1, d.getDate()); tjGo(); }
+function tjGo() { const v = tjPicker.get(); tjOpen(v.y, v.m, v.d, tjCur ? tjCur.branch : tjNowTarget().branch); }
+function tjStepDay(delta) { if (tjBusy || !tjCur) return; const t = new Date(tjCur.y, tjCur.m - 1, tjCur.d + delta); tjOpen(t.getFullYear(), t.getMonth() + 1, t.getDate(), tjCur.branch); }
+function tjStepHour(delta) {
+  if (tjBusy || !tjCur) return;
+  const i = TJ_BRANCHES.indexOf(tjCur.branch) + delta; if (i < 0 || i > 11) return;
+  tjOpen(tjCur.y, tjCur.m, tjCur.d, TJ_BRANCHES.charAt(i));
+}
+
+// ── Hour (shared hour buttons) ──
+tjHours = SPGo.hourBuiltin();
+function tjLoadHours() { return SPGo.hourList().then(function (list) { if (list.length) tjHours = list; }); }
+function tjHourInfo(han) { for (let i = 0; i < tjHours.length; i++) if (tjHours[i][0] === han) return tjHours[i]; return [han, '', '', '', '', '']; }
+function tjPickHour() {
+  if (!tjCur) return;
+  const grid = document.getElementById('tj-hourpop-grid'), pop = document.getElementById('tj-hourpop');
+  grid.innerHTML = '';
+  tjHours.forEach(function (x) {
+    const b = SPGo.hourButton(x);
+    if (x[0] === tjCur.branch) b.classList.add('is-current');
+    b.onclick = function () { pop.style.display = 'none'; tjOpen(tjCur.y, tjCur.m, tjCur.d, x[0]); };
+    grid.appendChild(b);
+  });
+  pop.style.display = 'flex';
+}
+// The Hour label: the hour's stem follows from the stem of the DAY label
+function tjHourLabel(dayLabel, branch) {
+  const s = TJ_STEMS.indexOf(String(dayLabel || '').charAt(0)), b = TJ_BRANCHES.indexOf(branch);
+  if (s < 0 || b < 0) return '';
+  return TJ_STEMS.charAt(((s % 5) * 2 + b) % 10) + branch;
+}
+
+// ── Dictionary: hanviet.txt  (term | Han Viet | English) ──
+let tjDict = {};
+function tjLoadDict() {
+  return fetch('/Go5.SHARED/hanviet.txt', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (txt) {
+    txt.split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l || l.charAt(0) === '#') return; const p = l.split('|').map(function (x) { return x.trim(); }); if (p[0]) tjDict[p[0]] = { hv: p[1] || '', en: p[2] || '' }; });
+  });
+}
+function tjGloss(text) {
+  const key = (String(text).match(/\p{Script=Han}/gu) || []).join('');
+  if (!key) return { hv: '', en: '' };
+  if (tjDict[key]) return tjDict[key];
+  const parts = Array.from(key).map(function (c) { return tjDict[c] && tjDict[c].hv; });
+  if (parts.every(Boolean)) return { hv: parts.join(' '), en: '' };
+  return { hv: '', en: '' };
+}
+function tjGlossEl(text) {      // Chinese with Han Viet and English underneath
+  const wrap = document.createElement('div'); wrap.className = 'han-gloss';
+  const h = document.createElement('div'); h.className = 'han tj-han'; h.textContent = text; wrap.appendChild(h);
+  const g = tjGloss(text);
+  if (g.hv) { const d = document.createElement('div'); d.className = 'han-gloss-hv'; d.textContent = g.hv; wrap.appendChild(d); }
+  if (g.en) { const d = document.createElement('div'); d.className = 'han-gloss-en'; d.textContent = g.en; wrap.appendChild(d); }
+  return wrap;
+}
+
+// ── txt files: links, trigram emojis ──
+function tjLoadLinks() {
+  return fetch('tenjiku-links.txt', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (txt) {
+    tjLinks = {};
+    txt.split(/\r?\n/).forEach(function (l) {
+      l = l.replace(/^\uFEFF/, '').trim(); if (!l || l.charAt(0) === '#') return;
+      const i = l.indexOf('|'); if (i < 1) return;
+      const n = parseInt(l.slice(0, i), 10), u = l.slice(i + 1).trim();
+      if (n >= 1 && n <= 64 && /^https?:\/\//i.test(u)) tjLinks[n] = u;
+    });
+  });
+}
+function tjLoadEmoji() {
+  function parse(txt) { const o = {}; String(txt || '').split(/\r?\n/).forEach(function (l) { l = l.trim(); if (!l || l.charAt(0) === '#') return; const p = l.split('|').map(function (x) { return x.trim(); }); if (p[0] && p[1]) o[p[0]] = p[1]; }); return o; }
+  return fetch('trigram-emoji.txt', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.text() : ''; }).catch(function () { return ''; }).then(function (txt) { const o = parse(txt); tjEmoji = Object.keys(o).length ? o : parse(TJ_EMOJI_BUILTIN); });
+}
+
+// ── Backend ──
+function tjLoadStars(y, m, d, done) {
+  const k = y + '-' + m + '-' + d;
+  if (tjStarsCache[k] && tjStarsCache[k].ganzhi) { done(tjStarsCache[k]); return; }
+  gasJsonp('action=stars&y=' + y + '&m=' + m + '&d=' + d, function (data) {
+    if (data && !data.error) { data.y = data.y || y; data.m = data.m || m; data.d = data.d || d; delete data.stars; tjStarsCache[k] = data; tjCacheSave('tenjiku_stars_v1', tjStarsCache); done(data); } else done(data || { error: 'no_answer' });
+  }, function (err) { done({ error: err }); }, 20000);
+}
+function tjHan2(s) { return (String(s || '').match(/[\u3400-\u9fff\uf900-\ufaff]/g) || []).join(''); }
+function tjLoadRows(labels, done) {
+  const need = labels.filter(function (l) { return l && tjRowsCache[l] === undefined; });
+  if (!need.length) { done({}); return; }
+  gasJsonp('action=tenjiku&labels=' + encodeURIComponent(need.join(',')) + '&email=' + encodeURIComponent(tjSavedEmail()), function (data) {
+    if (data && data.rows) { Object.keys(data.rows).forEach(function (k) { if (data.rows[k]) tjRowsCache[k] = data.rows[k]; }); tjCacheSave('tenjiku_rows_v1', tjRowsCache); done({}); }
+    else done(data || { error: 'no_answer' });
+  }, function (err) { done({ error: err }); }, 20000);
+}
+
+// ── Open a date + hour ──
+function tjOpen(y, m, d, branch) {
+  if (tjBusy) return;
+  tjSetBusy(true);
+  (tjReady || Promise.resolve()).then(function () {
+    tjLoadStars(y, m, d, function (data) {
+      if (data && data.error === 'no_year') { tjSetBusy(false); tjShowPop('Not available yet', '', 'The data for ' + (data.year || y) + ' is not available yet. Please check back later.'); return; }
+      if (data && data.error === 'no_date') { tjSetBusy(false); tjShowPop('Date not found', '', 'No data was found for this date in ' + y + '.'); return; }
+      if (data && data.error === 'bad_date') { tjSetBusy(false); tjShowPop('Invalid date', '', 'Please choose a valid date.'); return; }
+      const g = (data && data.ganzhi) || {};
+      const labels = [tjHan2(g.year), tjHan2(g.month), tjHan2(g.day)];
+      if (!labels[0] || !labels[1] || !labels[2]) { tjSetBusy(false); tjShowPop('Labels missing', '', 'The Year / Month / Day labels of this date could not be read from the sheet.'); return; }
+      labels.push(tjHourLabel(labels[2], branch));
+      tjLoadRows(labels, function (err) {
+        tjSetBusy(false);
+        if (err && err.error === 'tier') { tjTierOK(); return; }
+        if (err && err.error) { tjShowPop('Could not load', '', 'The hexagram sheet could not be read (' + err.error + '). Please try again.'); return; }
+        tjCur = { y: y, m: m, d: d, branch: branch, labels: labels, data: data };
+        tjRender();
+      });
+    });
+  });
+}
+
+// ── Show ──
+function tjForm() { try { return localStorage.getItem('tj_form') === 'split' ? 'split' : 'whole'; } catch (e) { return 'whole'; } }
+function tjToggleForm() { try { localStorage.setItem('tj_form', tjForm() === 'split' ? 'whole' : 'split'); } catch (e) {} if (tjCur) tjRenderGrid(); }
+function tjRender() {
+  const c = tjCur, data = c.data || {};
+  document.getElementById('tj-date').textContent = '📅 ' + TJ_MONTHS_SHORT[c.m - 1] + ' ' + c.d + ', ' + c.y;
+  document.getElementById('tj-lunar').textContent = '🌙 ' + (data.lunarDay || '—') + ' (D) - ' + (data.lunarMonth || '—') + ' (M)';
+  const bi = TJ_BRANCHES.indexOf(c.branch);
+  document.getElementById('tj-hprev').disabled = bi <= 0; document.getElementById('tj-hnext').disabled = bi >= 11;
+  const head = document.getElementById('tj-hour-head'); head.innerHTML = '';
+  head.appendChild(tjGlossEl(c.branch));
+  const info = tjHourInfo(c.branch);
+  if (info[1]) { const r = document.createElement('div'); r.className = 'tj-hour-range'; r.textContent = '🕖 ' + info[1]; head.appendChild(r); }
+  tjRenderGrid();
+}
+function tjEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
+function tjRenderGrid() {
+  const c = tjCur, grid = document.getElementById('tj-grid'), form = tjForm(), caps = ['Year', 'Month', 'Day', 'Hour'], miss = [];
+  grid.innerHTML = '';
+  const row = function (leftNode, cells) { grid.appendChild(leftNode || tjEl('div', 'tj-cell')); cells.forEach(function (n) { grid.appendChild(n); }); };
+  // 1. captions
+  row(null, caps.map(function (t) { const n = tjEl('div', 'tj-cell tj-cell--cap'); n.appendChild(tjEl('div', 'tj-cap', t)); return n; }));
+  // 2. the Chinese labels
+  row(null, c.labels.map(function (l) { const n = tjEl('div', 'tj-cell'); n.appendChild(tjGlossEl(l)); return n; }));
+  // 3. the hexagrams, with the toggle on the left
+  const tg = tjEl('div', 'tj-cell tj-cell--toggle');
+  const tb = tjEl('button', 'sp-tappable sp-tappable--icon', '✂️'); tb.type = 'button'; tb.setAttribute('aria-label', 'Switch between the whole hexagram and its two trigrams'); tb.setAttribute('aria-pressed', form === 'split' ? 'true' : 'false'); tb.onclick = tjToggleForm; tg.appendChild(tb);
+  row(tg, c.labels.map(function (l) {
+    const r = tjRowsCache[l], n = tjEl('div', 'tj-cell');
+    if (!r) { miss.push(l); n.appendChild(tjEl('div', 'tj-miss', '—')); return n; }
+    const url = tjLinks[parseInt(r.num, 10)];
+    const hex = tjEl(url ? 'a' : 'div', 'tj-hex' + (url ? ' sp-tappable' : ''));
+    if (url) { hex.href = url; hex.target = '_blank'; hex.rel = 'noopener'; }
+    hex.setAttribute('aria-label', 'Hexagram ' + r.num + ' ' + r.name);
+    if (form === 'split') {
+      [[r.top, r.topName], [r.bottom, r.botName]].forEach(function (t) { const h = tjEl('span', 'tj-half'); h.appendChild(tjEl('span', 'tj-tri', t[0])); h.appendChild(tjEl('span', 'han tj-triname', t[1])); hex.appendChild(h); });
+    } else hex.appendChild(tjEl('span', 'tj-glyph', r.glyph));
+    n.appendChild(hex); return n;
+  }));
+  // 4. the names: Chinese / Han Viet / English
+  row(null, c.labels.map(function (l) {
+    const r = tjRowsCache[l], n = tjEl('div', 'tj-cell tj-cell--names'); if (!r) return n;
+    n.appendChild(tjEl('div', 'han tj-name-han', r.name));
+    n.appendChild(tjEl('div', 'tj-emoji', [tjEmoji[r.top] || '', tjEmoji[r.bottom] || ''].filter(Boolean).join(' ')));
+    n.appendChild(tjEl('div', 'sp-hv tj-vn', r.vn1));
+    n.appendChild(tjEl('div', 'sp-hv tj-vn', r.vn2));
+    n.appendChild(tjEl('div', 'tj-en', r.en));
+    return n;
+  }));
+  Array.prototype.slice.call(grid.querySelectorAll('.tj-cell')).forEach(function (n) { if (!n.childNodes.length) n.style.padding = '0'; });
+  document.getElementById('tj-warn').textContent = miss.length ? 'Not found in the hexagram sheet: ' + miss.join(', ') : '';
+}
+
+// ── Init ──
+document.addEventListener('click', function(e) {
+  const popup = document.getElementById('logout-popup');
+  const corner = document.getElementById('profile-corner');
+  if (popup && popup.style.display === 'flex' && corner && !popup.contains(e.target) && !corner.contains(e.target)) popup.style.display = 'none';
+});
+function tjStart() {
+  const hp = document.getElementById('tj-hourpop'); hp.addEventListener('click', function (e) { if (e.target === hp) hp.style.display = 'none'; });
+  const pop = document.getElementById('tj-pop'); pop.addEventListener('click', function (e) { if (e.target === pop || e.target.closest('.sp-pop-x')) tjClosePop(); });
+  tjPicker = SPGo.datePicker({ mount: document.getElementById('tj-picker'), label: 'Or pick another date:', weekStart: 1, years: SPGo.yearsOpt('hours'), selected: function () { return tjCur; }, onPick: function () { tjGo(); } });
+  tjUpdateQuickLabels();
+  tjReady = Promise.all([tjLoadHours(), tjLoadDict(), tjLoadLinks(), tjLoadEmoji()]);
+  SPGo.splash({ list: 'splashes.txt', fallback: [], key: 'tenjiku_last_splash', splash: 'tj-splash-bg' });
+  SPGo.footer();
+  SPGo.header();
+  checkOAuthReturn();
+}
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', tjStart); else tjStart();
+</script>
+</body>
+</html>

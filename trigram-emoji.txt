@@ -1,0 +1,10 @@
+# trigram-emoji.txt (Go5.DSSTenjiku) — the emoji shown in front of the Han Viet name of a hexagram (top trigram first, then bottom).
+# Format:   TRIGRAM | EMOJI      Change the emoji after the | as you like.
+☰ | 🌌
+☷ | 🌍
+☳ | 🌩️
+☵ | 💦
+☶ | ⛰️
+☴ | 🌬️
+☲ | 🔥
+☱ | 🏞️

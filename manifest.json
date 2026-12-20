@@ -1,0 +1,14 @@
+{
+  "name": "Tenjiku",
+  "short_name": "Tenjiku",
+  "description": "DSS Yijing",
+  "start_url": ".",
+  "display": "fullscreen",
+  "orientation": "portrait",
+  "background_color": "#00004a",
+  "theme_color": "#00004a",
+  "icons": [
+    { "src": "https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "https://i.postimg.cc/Sx8v5zcW/Ajisai-Portal-2.png", "sizes": "512x512", "type": "image/png" }
+  ]
+}
