@@ -98,8 +98,6 @@
 .tj-quick button { width: 100%; padding: 11px 2px; font-family: 'Cinzel', serif; font-size: 12px; letter-spacing: 0.06em; }
 .tj-quick-date { font-family: 'Crimson Pro', serif; font-size: 12px; color: rgba(255,255,255,0.4); }
 .tj-more { width: 100%; max-width: 420px; }
-.tj-clock-slot { width: 100%; display: flex; justify-content: center; }
-.tj-clock-slot .sp-clock { margin-top: calc(var(--space-block) - var(--space-in-block)); }   /* standard section spacing, as in Jikan */
 .tj-sc { display: inline-block; transform: rotate(-90deg); line-height: 1; }
 .tj-toggle { position: relative; }
 .tj-toggle.is-cut::after { content: ''; position: absolute; left: -2px; right: -2px; top: 50%; height: 3px; background: #ff3b3b; border-radius: 2px; transform: rotate(-35deg); box-shadow: 0 0 4px rgba(0,0,0,0.6); pointer-events: none; }
@@ -205,7 +203,6 @@
         <div class="tj-hour-head" id="tj-hour-head"></div>
         <button class="sp-btn tj-arrow" id="tj-hnext" type="button" aria-label="Next hour" onclick="tjStepHour(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/><path d="m12 5 7 7-7 7"/></svg></button>
       </div>
-      <div id="tj-clock" class="tj-clock-slot"></div>
     </div>
     <div class="section-divider"></div>
     <div class="sp-block"><div class="tj-grid" id="tj-labels"></div></div>
@@ -658,7 +655,6 @@ function tjRender() {
   const info = tjHourInfo(c.branch);
   if (info[1]) { const r = document.createElement('div'); r.className = 'tj-hour-range'; r.textContent = '🕖 ' + info[1]; head.appendChild(r); }
   tjRenderLabels(); tjRenderGrid();
-  const ck = document.getElementById('tj-clock'); if (!ck.firstChild) ck.appendChild(SPGo.clock());
 }
 function tjEl(tag, cls, txt) { const e = document.createElement(tag); if (cls) e.className = cls; if (txt !== undefined) e.textContent = txt; return e; }
 const TJ_IDX = { year: 0, month: 1, day: 2, hour: 3 };           // labels are stored Year, Month, Day, Hour
