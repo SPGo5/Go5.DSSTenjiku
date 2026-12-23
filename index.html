@@ -438,7 +438,7 @@ function tjFsToggle() {
   try { const p = tjFsOn() ? (d.exitFullscreen || d.webkitExitFullscreen).call(d) : (e.requestFullscreen || e.webkitRequestFullscreen).call(e); if (p && p.catch) p.catch(function () {}); } catch (x) {}
 }
 function tjFsIcon() {}
-function tjFsEnter() { if (tjFsOK() && !tjFsOn()) tjFsToggle(); }
+function tjFsEnter() { SPGo.fsAuto(); }   // automatic full screen: phones only (shared rule)
 
 
 
