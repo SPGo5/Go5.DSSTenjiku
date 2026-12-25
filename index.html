@@ -242,7 +242,7 @@
 
 <!-- Message pop-up -->
 <div id="tj-pop" class="sp-pop">
-  <div class="sp-pop-card light-box sp-oracle-card">
+  <div class="sp-pop-card light-box">
     <button class="sp-pop-x" type="button" aria-label="Close">✕</button>
     <div class="sp-pop-title" id="tj-pop-title"></div>
     <div class="tj-pop-sub" id="tj-pop-sub"></div>
@@ -460,7 +460,6 @@ function tjSetBusy(b) { tjBusy = b; document.querySelectorAll('.tj-arrow').forEa
 function tjOffsetDate(off) { const t = SPGo.cmToday(); return new Date(t.getFullYear(), t.getMonth(), t.getDate() + off); }
 
 function tjShowPop(title, sub, text) {
-  document.getElementById('tj-pop-title').classList.add('sp-status'); document.getElementById('tj-pop-text').classList.add('sp-status');
   document.getElementById('tj-pop-title').textContent = title;
   document.getElementById('tj-pop-sub').textContent = sub || ''; document.getElementById('tj-pop-sub').style.display = sub ? 'block' : 'none';
   document.getElementById('tj-pop-text').textContent = text;
